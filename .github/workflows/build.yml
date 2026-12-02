@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
@@ -30,6 +30,14 @@ jobs:
         run: |
           unzip -q throwing-disks-github-ready.zip -d build-src
           test -f build-src/throwing-disks-gh/build.gradle
+
+      - name: Patch Minecraft 26.3 API changes
+        working-directory: build-src/throwing-disks-gh
+        run: |
+          sed -i 's#net.minecraft.world.entity.projectile.ThrowableItemProjectile#net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile#' src/main/java/com/throwingdisks/DiskProjectile.java
+          sed -i 's#net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents#net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents#' src/main/java/com/throwingdisks/ThrowingDisks.java
+          sed -i 's/ItemGroupEvents.modifyEntriesEvent/CreativeModeTabEvents.modifyOutputEvent/' src/main/java/com/throwingdisks/ThrowingDisks.java
+          sed -i 's/o.randomTeleport(pos.x, pos.y, pos.z, true);/o.randomTeleport(pos.x, pos.y, pos.z, true, state -> true);/' src/main/java/com/throwingdisks/DiskProjectile.java
 
       - name: Build mod
         working-directory: build-src/throwing-disks-gh
