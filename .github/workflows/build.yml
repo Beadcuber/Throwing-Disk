@@ -81,6 +81,85 @@ jobs:
               }
           }
           JAVA
+      - name: Add Dia'o'Netherite portal key
+        working-directory: /tmp/sift-project/throwing-disks-gh
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('build.gradle')
+          s = p.read_text()
+          s = s.replace('repositories { }', "repositories { maven { url = 'https://api.modrinth.com/maven' } }")
+          s = s.replace('dependencies {', 'dependencies {\\n    modImplementation "maven.modrinth:j0IfTxBq:LoYrOugL"')
+          p.write_text(s)
+          PY
+          mkdir -p src/main/java/com/throwingdisks src/main/resources/assets/the_sift/items src/main/resources/assets/the_sift/models/item src/main/resources/data/the_sift/recipe
+          cat > src/main/java/com/throwingdisks/DiaonetheritItem.java <<'JAVA'
+          package com.throwingdisks;
+
+          import mielon.thesift.portal.PortalIgnition;
+          import net.minecraft.server.level.ServerLevel;
+          import net.minecraft.world.InteractionResult;
+          import net.minecraft.world.entity.player.Player;
+          import net.minecraft.world.item.Item;
+          import net.minecraft.world.item.context.UseOnContext;
+
+          public final class DiaonetheritItem extends Item {
+              public DiaonetheritItem(Properties properties) { super(properties); }
+
+              @Override
+              public InteractionResult useOn(UseOnContext context) {
+                  if (!(context.getLevel() instanceof ServerLevel serverLevel)) return InteractionResult.SUCCESS;
+                  if (!context.getLevel().getBlockState(context.getClickedPos()).is(net.minecraft.world.level.block.Blocks.REINFORCED_DEEPSLATE)) return InteractionResult.PASS;
+                  if (!PortalIgnition.tryIgnite(serverLevel, context.getClickedPos())) return InteractionResult.PASS;
+                  Player player = context.getPlayer();
+                  if (player != null && !player.getAbilities().instabuild) context.getItemInHand().shrink(1);
+                  return InteractionResult.SUCCESS_SERVER;
+              }
+          }
+          JAVA
+          cat > src/main/java/com/throwingdisks/DiaonetheritAddon.java <<'JAVA'
+          package com.throwingdisks;
+
+          import net.fabricmc.api.ModInitializer;
+          import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+          import net.minecraft.core.Registry;
+          import net.minecraft.core.registries.BuiltInRegistries;
+          import net.minecraft.core.registries.Registries;
+          import net.minecraft.resources.Identifier;
+          import net.minecraft.resources.ResourceKey;
+          import net.minecraft.world.item.CreativeModeTabs;
+          import net.minecraft.world.item.Item;
+
+          public final class DiaonetheritAddon implements ModInitializer {
+              public static final Identifier ID = Identifier.fromNamespaceAndPath("the_sift", "dia_o_netherite");
+              public static final ResourceKey<Item> KEY = ResourceKey.create(Registries.ITEM, ID);
+              public static final Item ITEM = Registry.register(BuiltInRegistries.ITEM, KEY,
+                      new DiaonetheritItem(new Item.Properties().setId(KEY)));
+
+              @Override
+              public void onInitialize() {
+                  CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(entries -> entries.accept(ITEM));
+              }
+          }
+          JAVA
+          cat > src/main/resources/assets/the_sift/items/dia_o_netherite.json <<'JSON'
+          {"model":{"type":"minecraft:model","model":"the_sift:item/dia_o_netherite"}}
+          JSON
+          cat > src/main/resources/assets/the_sift/models/item/dia_o_netherite.json <<'JSON'
+          {"parent":"minecraft:item/generated","textures":{"layer0":"the_sift:item/sift_rift"}}
+          JSON
+          cat > src/main/resources/data/the_sift/recipe/dia_o_netherite.json <<'JSON'
+          {
+            "type":"minecraft:crafting_shaped",
+            "category":"misc",
+            "pattern":["ND"],
+            "key":{"N":"minecraft:netherite_ingot","D":"minecraft:diamond"},
+            "result":{"id":"the_sift:dia_o_netherite"}
+          }
+          JSON
+          cat > src/main/resources/assets/the_sift/dia_o_netherite.lang.tmp <<'TXT'
+          item.the_sift.dia_o_netherite=Dia'o'Netherite
+          TXT
       - name: Build mod
         working-directory: /tmp/sift-project/throwing-disks-gh
         run: gradle --no-daemon clean build
