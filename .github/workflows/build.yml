@@ -23,6 +23,15 @@ jobs:
           mkdir -p /tmp/sift-project
           tar -xzf /tmp/sift-project.tar.gz -C /tmp/sift-project
           test -f /tmp/sift-project/throwing-disks-gh/build.gradle
+      - name: Inspect project sources for portal integration
+        working-directory: /tmp/sift-project/throwing-disks-gh
+        run: |
+          echo '=== SOURCE FILES ==='
+          find src/main -type f | sort
+          echo '=== PORTAL / REGISTRY REFERENCES ==='
+          grep -RInE 'Portal|portal|BlockEntity|register\(|Registries\.ITEM|ItemGroup|SIFT_DIMENSION' src/main/java src/main/resources || true
+          echo '=== MAIN ENTRYPOINT ==='
+          sed -n '1,260p' src/main/java/com/throwingdisks/ThrowingDisks.java
       - name: Patch Minecraft 26.3 API compatibility
         working-directory: /tmp/sift-project/throwing-disks-gh
         run: |
