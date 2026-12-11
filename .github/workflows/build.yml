@@ -170,8 +170,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         working-directory: /tmp/sift-project/throwing-disks-gh
         run: |
-          mkdir -p /tmp/publish/dist
-          cp build/libs/throwing-disks-sift-1.1.0.jar /tmp/publish/dist/dia-o-netherite-addon.jar
+          mkdir -p /tmp/publish
           cd /tmp/publish
           git init
           git config user.name "github-actions[bot]"
@@ -180,7 +179,7 @@ jobs:
           git fetch --depth=1 origin main
           git checkout -B main FETCH_HEAD
           mkdir -p dist
-          cp /tmp/publish/dist/dia-o-netherite-addon.jar dist/dia-o-netherite-addon.jar
+          cp /tmp/sift-project/throwing-disks-gh/build/libs/throwing-disks-sift-1.1.0.jar dist/dia-o-netherite-addon.jar
           git add dist/dia-o-netherite-addon.jar
           git commit -m "Publish Dia'o'Netherite addon build" || true
           git push origin main
