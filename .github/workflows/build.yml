@@ -39,6 +39,13 @@ jobs:
             echo "===== $f ====="
             cat "$f"
           done
+      - name: Inspect Gradle build configuration
+        working-directory: /tmp/sift-project/throwing-disks-gh
+        run: |
+          echo '===== build.gradle ====='
+          cat build.gradle
+          echo '===== settings.gradle ====='
+          cat settings.gradle
       - name: Patch Minecraft 26.3 API compatibility
         working-directory: /tmp/sift-project/throwing-disks-gh
         run: |
