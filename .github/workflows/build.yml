@@ -166,6 +166,8 @@ jobs:
         working-directory: /tmp/sift-project/throwing-disks-gh
         run: gradle --no-daemon clean build
       - name: Publish build output for final merge
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         working-directory: /tmp/sift-project/throwing-disks-gh
         run: |
           mkdir -p /tmp/publish/dist
@@ -174,7 +176,7 @@ jobs:
           git init
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add origin https://github.com/Beadcuber/Throwing-Disk.git
+          git remote add origin https://x-access-token:${GITHUB_TOKEN}@github.com/Beadcuber/Throwing-Disk.git
           git fetch --depth=1 origin main
           git checkout -B main FETCH_HEAD
           mkdir -p dist
