@@ -165,27 +165,85 @@ jobs:
       - name: Build mod
         working-directory: /tmp/sift-project/throwing-disks-gh
         run: gradle --no-daemon clean build
-      - name: Publish build output for final merge
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Merge original Sift, Throwing Discs, and Dia'o'Netherite
         working-directory: /tmp/sift-project/throwing-disks-gh
         run: |
-          mkdir -p /tmp/publish
-          cd /tmp/publish
-          git init
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add origin https://x-access-token:${GITHUB_TOKEN}@github.com/Beadcuber/Throwing-Disk.git
-          git fetch --depth=1 origin main
-          git checkout -B main FETCH_HEAD
-          mkdir -p dist
-          cp /tmp/sift-project/throwing-disks-gh/build/libs/throwing-disks-sift-1.1.0.jar dist/dia-o-netherite-addon.jar
-          git add dist/dia-o-netherite-addon.jar
-          git commit -m "Publish Dia'o'Netherite addon build" || true
-          git push origin main
+          cat > /tmp/merge_mods.py <<'PY'
+          import json, os, shutil, subprocess, urllib.request, zipfile
+          from pathlib import Path
+
+          def download_modrinth(version_id, target):
+              api = f"https://api.modrinth.com/v2/version/{version_id}"
+              with urllib.request.urlopen(api, timeout=60) as response:
+                  metadata = json.load(response)
+              file_info = next((f for f in metadata["files"] if f.get("primary")), metadata["files"][0])
+              with urllib.request.urlopen(file_info["url"], timeout=180) as response, open(target, "wb") as out:
+                  shutil.copyfileobj(response, out)
+
+          sift_jar = Path('/tmp/mielons-the-sift.jar')
+          discs_jar = Path('/tmp/throwing-discs.jar')
+          addon_jar = Path('build/libs/throwing-disks-sift-1.1.0.jar')
+          download_modrinth('LoYrOugL', sift_jar)
+          download_modrinth('A9q8hVJN', discs_jar)
+
+          output = Path('/tmp/the-sift-throwing-discs-dia-o-netherite-26.3.jar')
+          with zipfile.ZipFile(sift_jar, 'r') as base, zipfile.ZipFile(addon_jar, 'r') as addon, zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as merged:
+              meta = json.loads(base.read('fabric.mod.json'))
+              main = meta.setdefault('entrypoints', {}).setdefault('main', [])
+              if 'com.throwingdisks.DiaonetheritAddon' not in main:
+                  main.append('com.throwingdisks.DiaonetheritAddon')
+              jars = meta.setdefault('jars', [])
+              if not any(j.get('file') == 'META-INF/jars/throwing-discs.jar' for j in jars):
+                  jars.append({'file': 'META-INF/jars/throwing-discs.jar'})
+
+              addon_lang = json.loads(addon.read('assets/the_sift/lang/en_us.json'))
+              for info in base.infolist():
+                  name = info.filename
+                  if name == 'fabric.mod.json':
+                      data = json.dumps(meta, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+                  elif name == 'assets/the_sift/lang/en_us.json':
+                      lang = json.loads(base.read(name))
+                      lang.update(addon_lang)
+                      data = json.dumps(lang, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+                  else:
+                      data = base.read(name)
+                  merged.writestr(info, data)
+
+              paths = [
+                  'com/throwingdisks/DiaonetheritItem.class',
+                  'com/throwingdisks/DiaonetheritAddon.class',
+                  'assets/the_sift/items/dia_o_netherite.json',
+                  'assets/the_sift/models/item/dia_o_netherite.json',
+                  'data/the_sift/recipe/dia_o_netherite.json',
+              ]
+              for name in paths:
+                  merged.writestr(name, addon.read(name), compress_type=zipfile.ZIP_DEFLATED)
+              merged.writestr('META-INF/jars/throwing-discs.jar', discs_jar.read_bytes(), compress_type=zipfile.ZIP_STORED)
+
+          with zipfile.ZipFile(output, 'r') as check:
+              meta = json.loads(check.read('fabric.mod.json'))
+              nested = zipfile.ZipFile(__import__('io').BytesIO(check.read('META-INF/jars/throwing-discs.jar')))
+              nested_meta = json.loads(nested.read('fabric.mod.json'))
+              assert 'com.throwingdisks.DiaonetheritAddon' in meta['entrypoints']['main']
+              assert nested_meta['id'] == 'throwingdisc'
+              assert 'data/the_sift/recipe/dia_o_netherite.json' in check.namelist()
+              assert 'com/throwingdisks/DiaonetheritItem.class' in check.namelist()
+          print(f'Combined JAR verified: {output.stat().st_size} bytes')
+
+          workspace = Path(os.environ['GITHUB_WORKSPACE'])
+          destination = workspace / 'dist/the-sift-throwing-discs-dia-o-netherite-26.3.jar'
+          destination.parent.mkdir(parents=True, exist_ok=True)
+          shutil.copy2(output, destination)
+          subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'], cwd=workspace, check=True)
+          subprocess.run(['git', 'config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com'], cwd=workspace, check=True)
+          subprocess.run(['git', 'add', 'dist/the-sift-throwing-discs-dia-o-netherite-26.3.jar'], cwd=workspace, check=True)
+          subprocess.run(['git', 'commit', '-m', "Publish combined Sift and Throwing Discs mod"], cwd=workspace, check=True)
+          subprocess.run(['git', 'push', 'origin', 'HEAD:main'], cwd=workspace, check=True)
+          PY
+          python3 /tmp/merge_mods.py
       - uses: actions/upload-artifact@v4
         with:
           name: throwing-disks-sift-1.1.0
-          path: /tmp/sift-project/throwing-disks-gh/build/libs/throwing-disks-sift-1.1.0.jar
+          path: dist/the-sift-throwing-discs-dia-o-netherite-26.3.jar
           if-no-files-found: error
           retention-days: 14
