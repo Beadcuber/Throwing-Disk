@@ -89,7 +89,7 @@ jobs:
           p = Path('build.gradle')
           s = p.read_text()
           s = s.replace('repositories { }', "repositories { maven { url = 'https://api.modrinth.com/maven' } }")
-          s = s.replace('dependencies {', 'dependencies {\\n    modImplementation "maven.modrinth:j0IfTxBq:LoYrOugL"')
+          s = s.replace('dependencies {', 'dependencies {\n    modImplementation "maven.modrinth:j0IfTxBq:LoYrOugL"')
           p.write_text(s)
           PY
           mkdir -p src/main/java/com/throwingdisks src/main/resources/assets/the_sift/items src/main/resources/assets/the_sift/models/item src/main/resources/data/the_sift/recipe
@@ -157,9 +157,10 @@ jobs:
             "result":{"id":"the_sift:dia_o_netherite"}
           }
           JSON
-          cat > src/main/resources/assets/the_sift/dia_o_netherite.lang.tmp <<'TXT'
-          item.the_sift.dia_o_netherite=Dia'o'Netherite
-          TXT
+          mkdir -p src/main/resources/assets/the_sift/lang
+          cat > src/main/resources/assets/the_sift/lang/en_us.json <<'JSON'
+          {\"item.the_sift.dia_o_netherite\":\"Dia'o'Netherite\"}
+          JSON
       - name: Build mod
         working-directory: /tmp/sift-project/throwing-disks-gh
         run: gradle --no-daemon clean build
